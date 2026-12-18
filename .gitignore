@@ -6,7 +6,6 @@ ios/Resources/WebDist/
 android/app/src/main/assets/GameRes/
 android/app/src/main/assets/WebDist/
 android/app/build/
-android/app/.cxx/
 android/.gradle/
 android/local.properties
 redalert2/public/local-pack/
