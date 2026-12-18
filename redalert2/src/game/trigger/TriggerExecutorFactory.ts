@@ -43,11 +43,24 @@ import { TimerTextExecutor } from "@/game/trigger/executor/TimerTextExecutor";
 import { ToggleTriggerExecutor } from "@/game/trigger/executor/ToggleTriggerExecutor";
 import { TurnOnOffBuildingExecutor } from "@/game/trigger/executor/TurnOnOffBuildingExecutor";
 import { UnrevealAroundWaypointExecutor } from "@/game/trigger/executor/UnrevealAroundWaypointExecutor";
+import { CampaignLoseExecutor, CampaignWinExecutor, CreateCampaignTeamExecutor, DestroyCampaignTeamExecutor } from "@/game/trigger/executor/CampaignTriggerExecutors";
 export class TriggerExecutorFactory {
     create(e: any, t: any) {
         switch (e.type) {
             case TriggerActionType.NoAction:
                 return new NoActionExecutor(e, t);
+            case TriggerActionType.Win:
+                return new CampaignWinExecutor(e, t);
+            case TriggerActionType.Lose:
+                return new CampaignLoseExecutor(e, t);
+            case TriggerActionType.CreateTeam:
+                return new CreateCampaignTeamExecutor(e, t, false);
+            case TriggerActionType.DestroyTeam:
+                return new DestroyCampaignTeamExecutor(e, t);
+            case TriggerActionType.Reinforcement:
+                return new CreateCampaignTeamExecutor(e, t, true);
+            case TriggerActionType.ReinforcementAt:
+                return new CreateCampaignTeamExecutor(e, t, true);
             case TriggerActionType.FireSale:
                 return new FireSaleExecutor(e, t);
             case TriggerActionType.TextTrigger:

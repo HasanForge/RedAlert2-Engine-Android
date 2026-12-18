@@ -46,6 +46,16 @@ export class HomeScreen implements Screen {
         const nativeShell = isNativeShell();
         const buttons: SidebarButton[] = [
             {
+                label: 'Campaign',
+                tooltip: 'Play the Red Alert 2 Allied and Soviet campaign missions',
+                onClick: () => {
+                    console.log('[HomeScreen] Campaign clicked');
+                    if (this.controller) {
+                        this.controller.goToScreen(MainMenuScreenType.Campaign);
+                    }
+                }
+            },
+            {
                 label: 'Skirmish',
                 tooltip: 'Play a single-player skirmish against the AI',
                 onClick: async () => {

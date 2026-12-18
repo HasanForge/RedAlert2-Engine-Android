@@ -161,6 +161,13 @@ export class MainMenuRootScreen extends RootScreen {
         else if (screenType === MainMenuScreenType.OptionsKeyboard) {
             screen = new screenClass(this.strings, this.jsxRenderer, this.keyBinds);
         }
+        else if (screenType === MainMenuScreenType.Campaign) {
+            const { MapFileLoader } = await import('../game/MapFileLoader.js');
+            const { Engine } = await import('../../../engine/Engine.js');
+            const mapResourceLoader = new ResourceLoader(this.config.mapsBaseUrl ?? '');
+            const mapFileLoader = new MapFileLoader(mapResourceLoader, Engine.vfs);
+            screen = new screenClass(this.rootController, this.strings, this.jsxRenderer, this.messageBoxApi, this.localPrefs, mapFileLoader);
+        }
         else if (screenType === MainMenuScreenType.Skirmish) {
             console.log('[MainMenuRootScreen] Creating SkirmishScreen with real dependencies');
             const { ErrorHandler } = await import('../../../ErrorHandler.js');

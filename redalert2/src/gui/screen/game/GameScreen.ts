@@ -1486,8 +1486,11 @@ export class GameScreen extends RootScreen {
 
         try {
             const isObserver = Boolean(localPlayer?.isObserver);
-            const isVictory = !localPlayer?.defeated ||
-                game?.alliances?.getAllies(localPlayer)?.some((ally: any) => !ally.defeated);
+            const isCampaign = Boolean(game?.isCampaign);
+            const isVictory = isCampaign
+                ? game?.campaignOutcome !== 'lost'
+                : (!localPlayer?.defeated ||
+                    game?.alliances?.getAllies(localPlayer)?.some((ally: any) => !ally.defeated));
 
             console.log('[GameScreen] onGameEnd', {
                 singlePlayer: this.isSinglePlayer,
@@ -1551,15 +1554,31 @@ export class GameScreen extends RootScreen {
                 gameResultPopup.destroy?.();
             }
 
-            const route = localPlayer
-                ? new MainMenuRoute(MainMenuScreenType.Score, {
+            let route: MainMenuRoute;
+            if (isCampaign) {
+                const campaign = game?.gameOpts?.campaign ?? {};
+                route = new MainMenuRoute(MainMenuScreenType.Campaign, {
+                    ...((this.returnTo as any)?.params ?? {}),
+                    side: campaign.side ?? (this.returnTo as any)?.params?.side,
+                    result: {
+                        won: Boolean(isVictory),
+                        scenario: campaign.scenario,
+                        side: campaign.side,
+                    },
+                });
+            }
+            else if (localPlayer) {
+                route = new MainMenuRoute(MainMenuScreenType.Score, {
                     game,
                     localPlayer,
                     singlePlayer: this.isSinglePlayer,
                     tournament: this.isTournament,
                     returnTo: this.returnTo ?? new MainMenuRoute(MainMenuScreenType.Home, undefined)
-                })
-                : new MainMenuRoute(MainMenuScreenType.Home, undefined);
+                });
+            }
+            else {
+                route = new MainMenuRoute(MainMenuScreenType.Home, undefined);
+            }
 
             this.controller?.goToScreen(ScreenType.MainMenuRoot, { route });
         }

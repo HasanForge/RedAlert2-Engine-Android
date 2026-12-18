@@ -24,6 +24,12 @@ export interface AiPlayerInfo {
     startPos: number;
     teamId: number;
 }
+export interface CampaignOptions {
+    side: string;
+    scenario: string;
+    playerHouse?: string;
+}
+
 export interface GameOpts {
     gameMode: number;
     gameSpeed: number;
@@ -47,4 +53,6 @@ export interface GameOpts {
     humanPlayers: HumanPlayerInfo[];
     aiPlayers: (AiPlayerInfo | undefined)[];
     unknown?: string;
+    isCampaign?: boolean;
+    campaign?: CampaignOptions;
 }

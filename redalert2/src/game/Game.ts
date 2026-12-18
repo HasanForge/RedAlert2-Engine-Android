@@ -41,6 +41,7 @@ import { OBS_COUNTRY_ID } from "./gameopts/constants";
 import { getZoneType } from "./gameobject/unit/ZoneType";
 import { Prng } from "./Prng";
 import { TriggerManager } from "./trigger/TriggerManager";
+import { CampaignRuntime } from "./campaign/CampaignRuntime";
 import { CountdownTimer } from "./CountdownTimer";
 import { WeaponType } from "./WeaponType";
 import { Warhead } from "./Warhead";
@@ -82,6 +83,10 @@ export class Game {
     public objectFactory: any;
     public botManager: any;
     public triggers = new TriggerManager();
+    public isCampaign = false;
+    public campaignOutcome?: 'won' | 'lost';
+    public campaignOutcomeFlaggedAt?: number;
+    public campaignRuntime?: CampaignRuntime;
     public localPlayer: any;
     public mapShroudTrait: any;
     public crateGeneratorTrait: any;
@@ -103,6 +108,7 @@ export class Game {
         this.prng = Prng.factory(id, startTimestamp);
         this.gameOpts = gameOpts;
         this.gameModeType = gameModeType;
+        this.isCampaign = Boolean(gameOpts?.isCampaign);
         this.playerList = playerList;
         this.unitSelection = unitSelection;
         this.alliances = alliances;
@@ -164,13 +170,17 @@ export class Game {
     init(localPlayer: any) {
         this.localPlayer = localPlayer;
         this.createMapObjects();
-        this.createPlayerInitialUnits();
+        if (!this.isCampaign) {
+            this.createPlayerInitialUnits();
+        }
         this.map.terrain.computeAllPassabilityGraphs();
         this.mapShroudTrait.init(this);
         this.crateGeneratorTrait.init(this);
-        this.playerList.getAll().forEach((player: any) => (player.credits = this.gameOpts.credits));
-        if (this.rules.mpDialogSettings.alliesAllowed) {
-            this.createInitialTeams();
+        if (!this.isCampaign) {
+            this.playerList.getAll().forEach((player: any) => (player.credits = this.gameOpts.credits));
+            if (this.rules.mpDialogSettings.alliesAllowed) {
+                this.createInitialTeams();
+            }
         }
     }
     start() {
@@ -179,6 +189,9 @@ export class Game {
         this.currentTime = 0;
         this.botManager.init(this);
         this.triggers.init(this);
+        if (this.isCampaign) {
+            this.campaignRuntime = new CampaignRuntime(this);
+        }
     }
     createInitialTeams() {
         for (let teamId = 0; teamId < this.gameOpts.maxSlots; teamId++) {
@@ -334,10 +347,14 @@ export class Game {
         }
     }
     createInitialMapTechnos(technos: any[]) {
-        const playersByCountry = new Map(this.playerList
+        const playersByCountry = new Map<string, any>(this.playerList
             .getAll()
             .filter((player: any) => !!player.country)
             .map((player: any) => [player.country.name, player]));
+        const playersByName = new Map<string, any>(this.playerList
+            .getAll()
+            .filter((player: any) => !!player.country)
+            .map((player: any) => [String(player.name).toUpperCase(), player]));
         const tags = this.map.getTags();
         for (const techno of technos) {
             const name = techno.name;
@@ -349,12 +366,19 @@ export class Game {
                 console.warn(`Invalid map object location (${techno.rx},${techno.ry})`, techno);
                 continue;
             }
-            const owner = playersByCountry.get(techno.owner);
+            const ownerKey = String(techno.owner ?? '');
+            const owner = (this.isCampaign
+                ? playersByName.get(ownerKey.toUpperCase()) ?? playersByCountry.get(ownerKey.toUpperCase())
+                : undefined) ??
+                playersByCountry.get(ownerKey) ??
+                (this.isCampaign
+                    ? [...playersByCountry.entries()].find(([name]) => name.toUpperCase() === ownerKey.toUpperCase())?.[1]
+                    : undefined);
             if (!owner) {
                 console.warn(`Invalid owner "${techno.owner}" for map object`, techno);
                 continue;
             }
-            if (!(owner as any).isNeutral) {
+            if (!this.isCampaign && !(owner as any).isNeutral) {
                 continue;
             }
             const obj = this.createObject(techno.type, name);
@@ -802,6 +826,8 @@ export class Game {
         }
         this.afterTickCallbacks.length = 0;
         this.triggers.update(this);
+        this.campaignRuntime?.update();
+        this.updateCampaignEnd();
         this.countdownTimer.update(this);
         this.currentTick++;
         this.currentTime += 1000 / GameSpeed.BASE_TICKS_PER_SECOND;
@@ -809,7 +835,29 @@ export class Game {
     afterTick(callback: () => void) {
         this.afterTickCallbacks.push(callback);
     }
+    flagCampaignOutcome(outcome: 'won' | 'lost'): void {
+        if (!this.isCampaign || this.campaignOutcome) {
+            return;
+        }
+        this.campaignOutcome = outcome;
+        this.campaignOutcomeFlaggedAt = this.currentTick;
+    }
+    private updateCampaignEnd(): void {
+        if (!this.isCampaign || !this.campaignOutcome || this.campaignOutcomeFlaggedAt === undefined) {
+            return;
+        }
+        // BorrowedTime = SavourDelay (minutes) * 60 * ticks-per-second.
+        const savourDelay = Number(this.rules.general?.savourDelay ?? 0.1);
+        const delayTicks = Math.max(1, Math.round((Number.isFinite(savourDelay) ? savourDelay : 0.1) * 60 * GameSpeed.BASE_TICKS_PER_SECOND));
+        if (this.currentTick - this.campaignOutcomeFlaggedAt >= delayTicks) {
+            this.end();
+        }
+    }
     checkGameEndConditions() {
+        if (this.isCampaign) {
+            // Campaign missions end only through Win/Lose trigger actions.
+            return;
+        }
         this.updateDefeatedPlayers(this.playerList.getCombatants());
         const shouldEnd = (this.localPlayer?.defeated && !this.localPlayer.isObserver) ||
             (!this.alliances.getHostilePlayers().length &&

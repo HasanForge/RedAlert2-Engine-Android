@@ -12,9 +12,11 @@ export class TriggerCondition {
         this.targets = [];
     }
     init(game: any): void {
+        const triggerHouse = String(this.trigger.houseName ?? '').toUpperCase();
         const player = game
             .getAllPlayers()
-            .find((p: any) => p.country?.name === this.trigger.houseName);
+            .find((p: any) => String(p.country?.name ?? '').toUpperCase() === triggerHouse ||
+                String(p.name ?? '').toUpperCase() === triggerHouse);
         if (player) {
             this.player = player;
         }

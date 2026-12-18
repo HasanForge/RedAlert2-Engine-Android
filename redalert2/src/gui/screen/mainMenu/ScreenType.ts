@@ -18,5 +18,6 @@ export enum ScreenType {
     Options = 16,
     OptionsSound = 17,
     OptionsKeyboard = 18,
-    OptionsStorage = 19
+    OptionsStorage = 19,
+    Campaign = 20
 }

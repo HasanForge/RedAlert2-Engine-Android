@@ -1,5 +1,10 @@
 export enum TriggerActionType {
     NoAction = 0,
+    Win = 1,
+    Lose = 2,
+    CreateTeam = 4,
+    DestroyTeam = 5,
+    Reinforcement = 7,
     FireSale = 9,
     TextTrigger = 11,
     DestroyTrigger = 12,
@@ -39,6 +44,7 @@ export enum TriggerActionType {
     SetAmbientRate = 72,
     SetAmbientLight = 73,
     NukeStrike = 95,
+    ReinforcementAt = 80,
     PlaySoundFxAt = 99,
     UnrevealAroundWaypoint = 101,
     LightningStrike = 102,

@@ -8,7 +8,7 @@ import { GameMap } from './GameMap';
 import { GameOpts } from './gameopts/GameOpts';
 import { OBS_COUNTRY_ID, RANDOM_COUNTRY_ID, RANDOM_COLOR_ID, RANDOM_START_POS } from './gameopts/constants';
 import { isNotNullOrUndefined } from '../util/typeGuard';
-import { Alliances } from './Alliances';
+import { Alliances, AllianceStatus } from './Alliances';
 import { PlayerList } from './PlayerList';
 import { UnitSelection } from './gameobject/selection/UnitSelection';
 import { BoxedVar } from '../util/BoxedVar';
@@ -36,6 +36,8 @@ import { BotFactory } from './bot/BotFactory';
 import { BotManager } from './BotManager';
 import { isHumanPlayerInfo } from './gameopts/GameOpts';
 import { TheaterType } from '@/engine/TheaterType';
+import { GameModeType } from './ini/GameModeType';
+import { buildCampaignRoster, CampaignPlayerDef } from './campaign/CampaignSetup';
 interface GameMode {
     type: string;
 }
@@ -88,7 +90,9 @@ export class GameFactory {
         const prng: Prng = Prng.factory(randomSeed1, randomSeed2);
         const gameMap: GameMap = new GameMap(gameOptions as any, mapData, rules, prng.generateRandomInt.bind(prng));
         const world: World = new World();
-        const gameMode: GameMode = gameModeRegistry.getById(gameOpts.gameMode as any);
+        const gameMode: GameMode = gameOpts.isCampaign
+            ? { type: GameModeType.Campaign as any }
+            : gameModeRegistry.getById(gameOpts.gameMode as any);
         const playerList: PlayerList = new PlayerList();
         const alliances: Alliances = new Alliances(playerList);
         const unitSelection: UnitSelection = new UnitSelection();
@@ -112,13 +116,89 @@ export class GameFactory {
         const generatedColors: Map<PlayerInfo, string> = randomGen.generateColors(gameOpts) as any;
         const generatedCountries: Map<PlayerInfo, string> = randomGen.generateCountries(gameOpts, rules) as any;
         const generatedStartLocations: Map<PlayerInfo, number> = randomGen.generateStartLocations(gameOpts, gameMap.startingLocations as any);
-        const allPlayers: (HumanPlayerInfo | AiPlayerInfo)[] = [
-            ...gameOpts.humanPlayers,
-            ...gameOpts.aiPlayers
-        ].filter(isNotNullOrUndefined) as any;
-        this.createPlayers(game, allPlayers, playerFactory, multiplayerCountries, multiplayerColors, rules, generatedCountries, generatedColors, generatedStartLocations);
-        game.addPlayer(playerFactory.createNeutral(rules, "@@NEUTRAL@@"));
+        const campaignRoster = gameOpts.isCampaign ? buildCampaignRoster(gameOptions as any, rules) : undefined;
+        if (campaignRoster?.length) {
+            this.createCampaignPlayers(game, campaignRoster, playerFactory, rules);
+        }
+        else {
+            const allPlayers: (HumanPlayerInfo | AiPlayerInfo)[] = [
+                ...gameOpts.humanPlayers,
+                ...gameOpts.aiPlayers
+            ].filter(isNotNullOrUndefined) as any;
+            this.createPlayers(game, allPlayers, playerFactory, multiplayerCountries, multiplayerColors, rules, generatedCountries, generatedColors, generatedStartLocations);
+            game.addPlayer(playerFactory.createNeutral(rules, "@@NEUTRAL@@"));
+        }
         return game;
+    }
+    /**
+     * Campaign match: every map [Houses] entry becomes a player, with the
+     * player house controlled by the human and the others run by the AI.
+     * Houses listed in Allies= are allied with the matching side.
+     */
+    private static createCampaignPlayers(game: Game, roster: CampaignPlayerDef[], playerFactory: PlayerFactory, rules: Rules): void {
+        const normalize = (value: any): string => String(value ?? '').trim().toUpperCase();
+        const players: any[] = [];
+        const defs = new Map<string, CampaignPlayerDef>();
+        for (const def of roster) {
+            const country: Country = Country.factory(def.countryId, rules as any);
+            const color = (def.colorName ? rules.colors.get(def.colorName) : undefined) ??
+                rules.colors.get('LightGrey') ??
+                [...rules.colors.values()][0];
+            const player = playerFactory.createCombatant(def.name, country, 0, color, def.isAi, def.isAi ? 'normal' : undefined, undefined);
+            player.credits = def.credits;
+            game.addPlayer(player);
+            players.push(player);
+            defs.set(normalize(def.name), def);
+        }
+        if (!players.length) {
+            return;
+        }
+        const human = players.find((player) => defs.get(normalize(player.name))?.isHuman) ?? players[0];
+        const humanDef = defs.get(normalize(human.name));
+        const alliedNames = new Set<string>();
+        for (const ally of humanDef?.allies ?? []) {
+            alliedNames.add(normalize(ally));
+        }
+        for (const def of roster) {
+            if (def.playerControl) {
+                alliedNames.add(normalize(def.name));
+            }
+        }
+        const lists = (def: CampaignPlayerDef, other: CampaignPlayerDef): boolean =>
+            def.allies.some((ally) => normalize(ally) === normalize(other.name) || normalize(ally) === normalize(other.countryId));
+        const isAllied = (a: any, b: any): boolean => {
+            const defA = defs.get(normalize(a.name));
+            const defB = defs.get(normalize(b.name));
+            if (!defA || !defB) {
+                return false;
+            }
+            if (a === human || b === human) {
+                const other = a === human ? b : a;
+                const otherDef = defs.get(normalize(other.name))!;
+                return alliedNames.has(normalize(other.name)) ||
+                    alliedNames.has(normalize(other.countryId)) ||
+                    alliedNames.has(normalize(otherDef.countryId)) ||
+                    otherDef.playerControl;
+            }
+            if (defA.playerControl || defB.playerControl) {
+                return true;
+            }
+            return lists(defA, defB) && lists(defB, defA);
+        };
+        for (let i = 0; i < players.length; i++) {
+            for (let j = i + 1; j < players.length; j++) {
+                if (!isAllied(players[i], players[j])) {
+                    continue;
+                }
+                try {
+                    const alliance = game.alliances.setAlliance(players[i], players[j], AllianceStatus.Formed);
+                    game.onAllianceChange(alliance, human, true);
+                }
+                catch (error) {
+                    console.warn('[Campaign] Could not form house alliance', error);
+                }
+            }
+        }
     }
     private static setupGameTraits(game: Game, rules: Rules, gameMap: GameMap, alliances: Alliances, gameOpts: GameOpts, skipStalemate: boolean, speedCheat: any): void {
         game.traits.add(new PowerTrait());

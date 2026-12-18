@@ -18,6 +18,9 @@ interface MapFile {
     lighting: any;
     ionLighting: any;
     triggers: any[];
+    taskForces?: any;
+    scriptTypes?: any;
+    teamTypes?: any;
     variables: any[];
     waypoints: Waypoint[];
     terrains: any[];
@@ -134,6 +137,18 @@ export class GameMap {
     }
     getTriggers(): any[] {
         return this.mapFile.triggers;
+    }
+    getMapFile(): MapFile {
+        return this.mapFile;
+    }
+    getTeamTypes(): any {
+        return this.mapFile.teamTypes;
+    }
+    getScriptTypes(): any {
+        return this.mapFile.scriptTypes;
+    }
+    getTaskForces(): any {
+        return this.mapFile.taskForces;
     }
     getCellTags(): CellTag[] {
         return this.mapFile.cellTags;

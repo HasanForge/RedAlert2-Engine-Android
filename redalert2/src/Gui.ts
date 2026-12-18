@@ -356,6 +356,8 @@ export class Gui {
         subScreens.set(MainMenuScreenType.OptionsStorage, StorageScreen);
         const { SkirmishScreen } = await import('./gui/screen/mainMenu/lobby/SkirmishScreen.js');
         subScreens.set(MainMenuScreenType.Skirmish, SkirmishScreen);
+        const { CampaignScreen } = await import('./gui/screen/mainMenu/campaign/CampaignScreen.js');
+        subScreens.set(MainMenuScreenType.Campaign, CampaignScreen);
         const { MapSelScreen } = await import('./gui/screen/mainMenu/mapSel/MapSelScreen.js');
         subScreens.set(MainMenuScreenType.MapSelection, MapSelScreen);
         const { TestEntryScreen } = await import('./gui/screen/mainMenu/main/TestEntryScreen.js');
