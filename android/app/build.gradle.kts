@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "io.stillm8.rtsengine"
     compileSdk = 36
+    ndkVersion = "27.2.12479018"
 
     buildFeatures {
         buildConfig = true
@@ -19,6 +20,38 @@ android {
         versionName = "0.0.1"
 
         manifestPlaceholders["allowCleartext"] = "false"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+        externalNativeBuild {
+            cmake {
+                arguments += listOf(
+                    "-DANDROID_STL=c++_shared",
+                    "-DRA2_VERSION=0.0.1+native",
+                    // One compile at a time inside the native build: main.cpp is
+                    // a large single translation unit, and parallel clang jobs
+                    // plus the Gradle daemon exceed small build machines.
+                    "-DCMAKE_JOB_POOLS=ra2=1",
+                    "-DCMAKE_JOB_POOL_COMPILE=ra2",
+                    "-DCMAKE_JOB_POOL_LINK=ra2",
+                )
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            // Native ra2-engine campaign module (C++17 + SDL2).
+            path = file("../../native/ra2engine/android/app/jni/CMakeLists.txt")
+        }
+    }
+
+    sourceSets {
+        getByName("main") {
+            // Native engine Java sources (org.ra2.engine + org.libsdl.app).
+            java.srcDirs("src/main/java", "../../native/ra2engine/android/app/src/main/java")
+        }
     }
 
     buildTypes {

@@ -86,6 +86,14 @@ Copyright © CubicleSoft. Dual-licensed **MIT or LGPL**.
   `HOUSE.CPP` and Generals' skirmish pacing. Published by EA under GPL v3 *with
   additional terms*.
 
+## Native campaign engine — `native/ra2engine/**`
+
+Vendored from [omarelarab/ra2-engine](https://github.com/omarelarab/ra2-engine) at commit `a8cfdcc`.
+Licensed under the **BSD Zero Clause License (0BSD)**, full text in
+`native/ra2engine/LICENSE`. It provides the RA2 Allied and Soviet campaign
+missions as a native C++17/SDL2 module (`libmain.so`, `libSDL2.so`).
+SDL2 2.30.9 is downloaded by CMake at build time under the zlib license.
+
 ## Game content
 
 **None is distributed here.** `scripts/setup.sh` reads exclusively from a copy

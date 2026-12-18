@@ -1,5 +1,23 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Red Alert 2</string>
     <string name="app_name_yr">Yuri\'s Revenge</string>
+    <string name="app_name_native">RA2 Campaign (Native)</string>
+
+    <!-- Native ra2-engine campaign setup screen (org.ra2.engine.SetupActivity). -->
+    <string name="setup_title">Red Alert 2 game files needed</string>
+    <string name="setup_intro">This app is an engine only. It plays the original Red Alert 2 using the game files from your own copy of the game; no game data is included.</string>
+    <string name="setup_folder">The engine reads the files from:</string>
+    <string name="setup_ready">All required files are present.</string>
+    <string name="setup_missing_required">Missing (required):</string>
+    <string name="setup_missing_optional">Missing (optional, a feature is lost without them):</string>
+    <string name="setup_how">How to add them:\n 1. On your PC, put the files above from your Red Alert 2 install folder (the one holding ra2.mix) into a folder named RA2, and copy that folder into the phone\'s Download folder (USB file transfer, or: adb push into /sdcard/Download/RA2/).\n 2. Tap IMPORT GAME FILES. In the picker, OPEN the RA2 folder itself (Android does not allow picking Download, the storage root or a whole drive), then tap USE THIS FOLDER and ALLOW. Picking the folder that contains RA2 works too.\n 3. The files are copied into the app (about 750 MB, under a minute) and the game starts. Keep this screen open until the copy has finished.\n\nAlternatively copy them over USB (MTP) straight into the folder shown above.</string>
+    <string name="setup_no_files">no Red Alert 2 game files in the picked folder. Open the RA2 folder itself (the one holding ra2.mix) and tap USE THIS FOLDER.</string>
+    <string name="setup_import">Import game files</string>
+    <string name="setup_start">Start</string>
+    <string name="setup_exit">Exit</string>
+    <string name="setup_copying">Copying %1$s …</string>
+    <string name="setup_imported">Imported %1$d file(s).</string>
+    <string name="setup_failed">Import failed: %1$s</string>
+    <string name="setup_title_ready">Red Alert 2 game files</string>
+    <string name="setup_reimport_note">You can import again at any time to add or replace files (campaign maps, music, patches, movies): long-press the app icon and choose Import game files, or in the game open Options, then Game Files. Your saves and settings are kept. If the game was already running, it reads the new files the next time it starts.</string>
 </resources>

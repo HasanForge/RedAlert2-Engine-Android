@@ -80,6 +80,17 @@ Large folder imports run in the background with native progress notification.
 The imported content is stored in the app's private storage and is not written
 back into the repository.
 
+## Native campaign entry
+
+The APK also contains the native C++ ra2-engine module (`native/ra2engine/`),
+which runs the RA2 Allied and Soviet campaign missions. After install there is
+a second launcher icon, **RA2 Campaign (Native)**. It opens the native setup
+screen, asks for the game files (own copy, Yuri's Revenge data set), and then
+starts the native engine menu. The WebView engine and its data stay separate.
+
+It needs NDK r27c (`27.2.12479018`) and an SDK CMake; the build downloads
+SDL2 2.30.9 once during CMake configure.
+
 ## Development notes
 
 The build script:
