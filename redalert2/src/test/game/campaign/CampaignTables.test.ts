@@ -132,9 +132,12 @@ describe("CampaignSetup", () => {
         colors: new Map(Object.entries({ DarkBlue: {}, Red: {}, LightGrey: {} })),
         getCountry(id: string) {
             const countries: Record<string, any> = {
-                Americans: { id: "Americans", side: SideType.GDI },
-                Russians: { id: "Russians", side: SideType.Nod },
-                Civilian: { id: "Civilian", side: SideType.Civilian },
+                Americans: { id: "Americans", side: SideType.GDI, multiplay: true },
+                Russians: { id: "Russians", side: SideType.Nod, multiplay: true },
+                Civilian: { id: "Civilian", side: SideType.Civilian, multiplay: false },
+                // Map-added countries are in the rules list but are not playable.
+                Player: { id: "Player", side: SideType.GDI, multiplay: false },
+                BadGuy: { id: "BadGuy", side: SideType.Nod, multiplay: false },
             };
             const country = countries[[...Object.keys(countries)].find((name) => name.toLowerCase() === id.toLowerCase()) ?? ""];
             if (!country) {
@@ -172,9 +175,11 @@ Country=Civilian
 
 [BadGuy]
 Side=Nod
+ParentCountry=Russians
 
 [Player]
 Side=GDI
+ParentCountry=Americans
 `);
 
     test("reads houses with the player house first", () => {
@@ -189,6 +194,25 @@ Side=GDI
         expect(resolveCampaignCountry(rules, houses[0], mapFile)).toBe("Americans");
         expect(resolveCampaignCountry(rules, houses[1], mapFile)).toBe("Russians");
         expect(resolveCampaignCountry(rules, houses[2], mapFile)).toBe("Civilian");
+    });
+
+    test("ignores SOV01's ParentCountry when it is on the wrong side", () => {
+        const sovMap = new IniFile(`
+[Basic]
+Player=Player House
+
+[Houses]
+0=Player House
+
+[Player House]
+Country=Player
+
+[Player]
+Side=Nod
+ParentCountry=Americans
+`);
+        const houses = readCampaignHouses(sovMap);
+        expect(resolveCampaignCountry(rules, houses[0], sovMap)).toBe("Russians");
     });
 
     test("builds the player roster", () => {

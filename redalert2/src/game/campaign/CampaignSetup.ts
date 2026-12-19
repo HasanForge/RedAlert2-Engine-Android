@@ -1,3 +1,5 @@
+import { SideType } from '@/game/SideType';
+
 export interface CampaignHouse {
     name: string;
     country: string;
@@ -53,12 +55,69 @@ function getRulesCountry(rules: any, id: string): any {
     }
 }
 
-function firstExistingCountry(rules: any, candidates: string[]): string | undefined {
+/**
+ * A country the engine can play. Map-added countries ("Player", "BadGuy1")
+ * are appended to the rules country list, but they have no Multiplay=yes.
+ * A Player with a non-playable country is neutral: it is not a combatant and
+ * gets no shroud.
+ */
+function isPlayableCountry(rules: any, id: string): boolean {
+    const country = getRulesCountry(rules, id);
+    if (!country) {
+        return false;
+    }
+    if (country.multiplay === false) {
+        return false;
+    }
+    if (country.isMultiplayerPassive === true) {
+        return false;
+    }
+    if (typeof country.listIndex === 'number' && country.listIndex < 0) {
+        return false;
+    }
+    return true;
+}
+
+function getCountrySide(rules: any, id: string): string {
+    const country = getRulesCountry(rules, id);
+    if (!country) {
+        return '';
+    }
+    switch (country.side) {
+        case SideType.GDI:
+            return 'GDI';
+        case SideType.Nod:
+            return 'NOD';
+        case SideType.Civilian:
+            return 'CIVILIAN';
+        default:
+            return '';
+    }
+}
+
+function normalizeSide(value: string): string {
+    const upper = normalize(value);
+    if (upper === 'GDI' || upper === 'ALLIED' || upper === 'ALLIES') {
+        return 'GDI';
+    }
+    if (upper === 'NOD' || upper === 'SOVIET' || upper === 'SOVIETS') {
+        return 'NOD';
+    }
+    if (upper === 'CIVILIAN' || upper === 'NEUTRAL') {
+        return 'CIVILIAN';
+    }
+    return '';
+}
+
+function firstPlayableCountry(rules: any, candidates: string[], side?: string): string | undefined {
     for (const candidate of candidates) {
-        const country = getRulesCountry(rules, candidate);
-        if (country) {
-            return country.id;
+        if (!candidate || !isPlayableCountry(rules, candidate)) {
+            continue;
         }
+        if (side && getCountrySide(rules, candidate) !== side) {
+            continue;
+        }
+        return getRulesCountry(rules, candidate).id;
     }
     return undefined;
 }
@@ -115,16 +174,30 @@ export function readCampaignHouses(mapFile: any): CampaignHouse[] {
 }
 
 export function resolveCampaignCountry(rules: any, house: CampaignHouse, mapFile: any, alliedFallbackId?: string): string {
-    const direct = getRulesCountry(rules, house.country);
-    if (direct) {
-        return direct.id;
+    // A stock rules country (Americans, Russians, ...) is used as it is.
+    if (isPlayableCountry(rules, house.country)) {
+        return getRulesCountry(rules, house.country).id;
     }
-    const side = normalize(sectionText(mapFile, house.country, 'Side'));
+    const side = normalizeSide(sectionText(mapFile, house.country, 'Side')) ||
+        getCountrySide(rules, house.country);
+    // Map countries carry ParentCountry=Americans/Russians. Use the parent
+    // only when it is on the same side (SOV01 "Player" says Side=Nod but
+    // ParentCountry=Americans).
+    const parent = sectionText(mapFile, house.country, 'ParentCountry');
+    if (parent && isPlayableCountry(rules, parent)) {
+        const parentSide = getCountrySide(rules, parent);
+        if (!side || !parentSide || parentSide === side) {
+            return getRulesCountry(rules, parent).id;
+        }
+    }
     if (side === 'GDI') {
-        return firstExistingCountry(rules, [alliedFallbackId ?? '', ...ALLIED_COUNTRIES]) ?? alliedFallbackId ?? house.country;
+        return firstPlayableCountry(rules, [alliedFallbackId ?? '', ...ALLIED_COUNTRIES], 'GDI') ??
+            firstPlayableCountry(rules, ALLIED_COUNTRIES);
     }
     if (side === 'NOD') {
-        return firstExistingCountry(rules, SOVIET_COUNTRIES) ?? house.country;
+        return firstPlayableCountry(rules, SOVIET_COUNTRIES, 'NOD') ??
+            firstPlayableCountry(rules, SOVIET_COUNTRIES) ??
+            alliedFallbackId ?? house.country;
     }
     if (side === 'CIVILIAN' || side === 'NEUTRAL') {
         try {
@@ -134,8 +207,8 @@ export function resolveCampaignCountry(rules: any, house: CampaignHouse, mapFile
             // fall through to the allied fallback
         }
     }
-    if (alliedFallbackId) {
-        return alliedFallbackId;
+    if (alliedFallbackId && isPlayableCountry(rules, alliedFallbackId)) {
+        return getRulesCountry(rules, alliedFallbackId).id;
     }
     try {
         return rules.getNeutralCountry().id;

@@ -812,11 +812,13 @@ export class Game {
                 const unit = selectedUnits[0];
                 if (unit.isTechno() && unit.owner !== this.localPlayer) {
                     const shroud = this.mapShroudTrait.getPlayerShroud(this.localPlayer);
-                    const tiles = this.map.tileOccupation.calculateTilesForGameObject(unit.tile, unit);
-                    const isVisible = tiles.find((tile: any) => !shroud.isShrouded(tile, unit.tileElevation));
-                    if (!isVisible) {
-                        this.unitSelection.deselectAll();
-                        this.unitSelection.cleanupUnit(unit);
+                    if (shroud) {
+                        const tiles = this.map.tileOccupation.calculateTilesForGameObject(unit.tile, unit);
+                        const isVisible = tiles.find((tile: any) => !shroud.isShrouded(tile, unit.tileElevation));
+                        if (!isVisible) {
+                            this.unitSelection.deselectAll();
+                            this.unitSelection.cleanupUnit(unit);
+                        }
                     }
                 }
             }
