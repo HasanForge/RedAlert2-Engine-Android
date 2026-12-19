@@ -110,13 +110,7 @@ export class CampaignScreen extends MainMenuScreen {
         if (!preferred) {
             preferred = this.missions[this.progress.getContinueIndex(side, this.missions)];
         }
-        const preferredIndex = preferred ? this.missions.indexOf(preferred) : -1;
-        if (preferred && preferredIndex >= 0 && this.progress.isUnlocked(side, this.missions, preferredIndex)) {
-            this.selectedScenario = preferred.scenario;
-        }
-        else {
-            this.selectedScenario = this.missions[0]?.scenario;
-        }
+        this.selectedScenario = preferred?.scenario ?? this.missions[0]?.scenario;
     }
 
     private getMissionTitle(mission: CampaignMission): string {
@@ -146,7 +140,7 @@ export class CampaignScreen extends MainMenuScreen {
             title: this.getMissionTitle(mission),
             briefing: this.getMissionBriefing(mission),
             completed: this.progress.isCompleted(this.side, mission.scenario),
-            unlocked: this.progress.isUnlocked(this.side, this.missions, index),
+            unlocked: true,
         }));
     }
 
@@ -174,7 +168,7 @@ export class CampaignScreen extends MainMenuScreen {
 
     private selectMission(scenario: string): void {
         const index = this.missions.findIndex((mission) => mission.scenario === scenario);
-        if (index < 0 || !this.progress.isUnlocked(this.side, this.missions, index)) {
+        if (index < 0) {
             return;
         }
         this.selectedScenario = scenario;
@@ -224,14 +218,22 @@ export class CampaignScreen extends MainMenuScreen {
         if (!mission || !this.tables || this.loading) {
             return;
         }
-        const index = this.missions.indexOf(mission);
-        if (!this.progress.isUnlocked(this.side, this.missions, index)) {
-            return;
-        }
         this.loading = true;
         this.updateSidebarButtons();
         try {
-            const mapData = await this.mapFileLoader.load(mission.scenario);
+            let mapData;
+            try {
+                mapData = await this.mapFileLoader.load(mission.scenario);
+            }
+            catch (error) {
+                const entries = typeof (Engine.vfs as any)?.listRfsFiles === 'function'
+                    ? await (Engine.vfs as any).listRfsFiles()
+                    : [];
+                const mapArchives = entries
+                    .map((entry: any) => (typeof entry === 'string' ? entry : entry?.path))
+                    .filter((path: any) => typeof path === 'string' && /^maps(?:md|mo)?\d*\.mix$/i.test(path.split('/').pop() ?? path));
+                throw new Error(`${(error as any)?.message ?? error}\n\nMap MIX files in your import: ${mapArchives.length ? mapArchives.join(', ') : 'none'}. Import the full Red Alert 2 folder, including Maps01.mix and MAPS02.MIX.`);
+            }
             const mapFile = new MapFile(mapData);
             const houses = readCampaignHouses(mapFile);
             const playerHouse = houses.find((house) => house.isPlayer) ?? houses[0];
